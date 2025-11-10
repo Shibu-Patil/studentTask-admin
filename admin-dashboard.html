@@ -40,7 +40,7 @@
       flex-wrap: wrap;
     }
 
-    input, button {
+    input, select, button {
       padding: 8px;
       border-radius: 5px;
       border: 1px solid #ccc;
@@ -78,6 +78,10 @@
     .download-btn:hover {
       background: #1e874b;
     }
+
+    .score-select {
+      width: 90px;
+    }
   </style>
 </head>
 <body>
@@ -111,7 +115,7 @@
   </div>
 
   <script>
-    const BASE_URL = "https://backendtask-1-f1by.onrender.com";
+    const BASE_URL = "https://backendtask-ydib.onrender.com";
     const token = sessionStorage.getItem("adminToken");
 
     if (!token) {
@@ -151,12 +155,25 @@
           (s) => `
         <tr>
           <td>${s.name}</td>
-          <td>${s.email}</td>
+          <td><input id="email-${s._id}" value="${s.email}" style="width:180px"></td>
           <td>${s.mobileNumber}</td>
           <td>${s.batchCode}</td>
-          <td><input id="tech-${s._id}" value="${s.scores?.technical || ''}" style="width:60px"></td>
-          <td><input id="comm-${s._id}" value="${s.scores?.communication || ''}" style="width:60px"></td>
-          <td><input id="remark-${s._id}" value="${s.scores?.remarks || ''}" style="width:100px"></td>
+
+          <!-- Technical Score Dropdown -->
+          <td>
+            <select id="tech-${s._id}" class="score-select">
+              ${createScoreOptions(s.scores?.technical)}
+            </select>
+          </td>
+
+          <!-- Communication Score Dropdown -->
+          <td>
+            <select id="comm-${s._id}" class="score-select">
+              ${createScoreOptions(s.scores?.communication)}
+            </select>
+          </td>
+
+          <td><input id="remark-${s._id}" value="${s.scores?.remarks || ''}" style="width:120px"></td>
           <td>
             <button onclick="updateStudent('${s.email}', '${s.mobileNumber}', '${s._id}')">Update</button>
             <button style="background:#e74c3c" onclick="deleteStudent('${s._id}')">Delete</button>
@@ -167,10 +184,23 @@
     }
 
     // ==========================================================
+    // ✅ DROPDOWN OPTIONS for Scores
+    function createScoreOptions(selected) {
+      const options = ["1","2","remock","*"];
+      return options
+        .map(
+          (opt) =>
+            `<option value="${opt}" ${
+              selected === opt ? "selected" : ""
+            }>${opt}</option>`
+        )
+        .join("");
+    }
+
+    // ==========================================================
     // ✅ SEARCH (by name/email/mobile)
     async function searchStudents() {
       const query = document.getElementById("searchInput").value.trim().toLowerCase();
-
       if (!query) return fetchStudents();
 
       try {
@@ -182,7 +212,7 @@
         const filtered = data.filter(
           (s) =>
             s.name.toLowerCase().includes(query) ||
-            (s.email && s.email.includes(query)) ||
+            (s.email && s.email.toLowerCase().includes(query)) ||
             s.mobileNumber.includes(query)
         );
         renderStudents(filtered);
@@ -192,15 +222,16 @@
     }
 
     // ==========================================================
-    // ✅ UPDATE STUDENT (email or mobile only)
-    async function updateStudent(email, mobileNumber, id) {
-      const technical = document.getElementById(`tech-${id}`).value.trim();
-      const communication = document.getElementById(`comm-${id}`).value.trim();
+    // ✅ UPDATE STUDENT (Email + Scores)
+    async function updateStudent(oldEmail, mobileNumber, id) {
+      const email = document.getElementById(`email-${id}`).value.trim();
+      const technical = document.getElementById(`tech-${id}`).value;
+      const communication = document.getElementById(`comm-${id}`).value;
       const remarks = document.getElementById(`remark-${id}`).value.trim();
 
       const identifier =
-        email && email !== "undefined"
-          ? { email }
+        oldEmail && oldEmail !== "undefined"
+          ? { email: oldEmail }
           : mobileNumber
           ? { mobileNumber }
           : null;
@@ -212,7 +243,13 @@
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ ...identifier, technical, communication, remarks }),
+          body: JSON.stringify({
+            ...identifier,
+            updatedEmail: email,
+            technical,
+            communication,
+            remarks,
+          }),
         });
 
         const data = await res.json();
@@ -243,7 +280,7 @@
     }
 
     // ==========================================================
-    // ✅ DOWNLOAD CSV OF ALL STUDENTS
+    // ✅ DOWNLOAD CSV
     async function downloadCSV() {
       try {
         const res = await fetch(`${BASE_URL}/students`, {
@@ -258,7 +295,6 @@
           return;
         }
 
-        // Convert JSON to CSV
         const headers = [
           "Name",
           "Email",
