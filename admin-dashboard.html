@@ -33,17 +33,29 @@
       cursor: pointer;
     }
 
-    .search-bar {
-      margin: 10px 0;
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+    .logout-btn:hover {
+      background: #c0392b;
     }
 
-    input, select, button {
+    .search-bar, .mail-section {
+      margin: 15px 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input, select, textarea, button {
       padding: 8px;
       border-radius: 5px;
       border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 80px;
+      resize: vertical;
     }
 
     button {
@@ -55,6 +67,22 @@
 
     button:hover {
       background: #0056b3;
+    }
+
+    .download-btn {
+      background: #27ae60;
+    }
+
+    .download-btn:hover {
+      background: #1e874b;
+    }
+
+    .send-btn {
+      background: #8e44ad;
+    }
+
+    .send-btn:hover {
+      background: #732d91;
     }
 
     table {
@@ -71,14 +99,6 @@
 
     table th { background: #007bff; color: white; }
 
-    .download-btn {
-      background: #27ae60;
-    }
-
-    .download-btn:hover {
-      background: #1e874b;
-    }
-
     .score-select {
       width: 90px;
     }
@@ -88,6 +108,21 @@
   <div class="container">
     <button class="logout-btn" onclick="logout()">Logout</button>
     <h2>Admin Dashboard</h2>
+
+    <!-- 📧 MAIL SECTION -->
+    <div class="mail-section">
+      <input type="text" id="mailSubject" placeholder="Enter mail subject" style="flex:1" />
+      <select id="scoreType">
+        <option value="">Select Score Type</option>
+        <option value="technical">Technical</option>
+        <option value="communication">Communication</option>
+        <option value="both">Both</option>
+      </select>
+      <input type="email" id="testEmail" placeholder="Test email (optional)" style="width: 220px;" />
+      <button class="send-btn" onclick="sendMail()">📨 Send Mail</button>
+    </div>
+
+    <textarea id="mailBody" placeholder="Enter mail message (body)..."></textarea>
 
     <!-- 🔍 Search + Refresh + Download -->
     <div class="search-bar">
@@ -115,7 +150,7 @@
   </div>
 
   <script>
-    const BASE_URL = "https://backendtask-ydib.onrender.com";
+    const BASE_URL = "https://backendtask-31nh.onrender.com";
     const token = sessionStorage.getItem("adminToken");
 
     if (!token) {
@@ -159,14 +194,12 @@
           <td>${s.mobileNumber}</td>
           <td>${s.batchCode}</td>
 
-          <!-- Technical Score Dropdown -->
           <td>
             <select id="tech-${s._id}" class="score-select">
               ${createScoreOptions(s.scores?.technical)}
             </select>
           </td>
 
-          <!-- Communication Score Dropdown -->
           <td>
             <select id="comm-${s._id}" class="score-select">
               ${createScoreOptions(s.scores?.communication)}
@@ -184,21 +217,17 @@
     }
 
     // ==========================================================
-    // ✅ DROPDOWN OPTIONS for Scores
     function createScoreOptions(selected) {
-      const options = ["1","2","remock","*"];
+      const options = ["1", "2", "remock", "*"];
       return options
         .map(
           (opt) =>
-            `<option value="${opt}" ${
-              selected === opt ? "selected" : ""
-            }>${opt}</option>`
+            `<option value="${opt}" ${selected === opt ? "selected" : ""}>${opt}</option>`
         )
         .join("");
     }
 
     // ==========================================================
-    // ✅ SEARCH (by name/email/mobile)
     async function searchStudents() {
       const query = document.getElementById("searchInput").value.trim().toLowerCase();
       if (!query) return fetchStudents();
@@ -222,7 +251,6 @@
     }
 
     // ==========================================================
-    // ✅ UPDATE STUDENT (Email + Scores)
     async function updateStudent(oldEmail, mobileNumber, id) {
       const email = document.getElementById(`email-${id}`).value.trim();
       const technical = document.getElementById(`tech-${id}`).value;
@@ -261,7 +289,6 @@
     }
 
     // ==========================================================
-    // ✅ DELETE STUDENT
     async function deleteStudent(id) {
       if (!confirm("Are you sure you want to delete this student?")) return;
 
@@ -280,7 +307,6 @@
     }
 
     // ==========================================================
-    // ✅ DOWNLOAD CSV
     async function downloadCSV() {
       try {
         const res = await fetch(`${BASE_URL}/students`, {
@@ -295,15 +321,7 @@
           return;
         }
 
-        const headers = [
-          "Name",
-          "Email",
-          "Mobile",
-          "Batch",
-          "Technical",
-          "Communication",
-          "Remarks",
-        ];
+        const headers = ["Name", "Email", "Mobile", "Batch", "Technical", "Communication", "Remarks"];
         const rows = students.map((s) => [
           s.name || "",
           s.email || "",
@@ -327,6 +345,35 @@
       } catch (err) {
         console.error(err);
         alert("Error downloading CSV: " + err.message);
+      }
+    }
+
+    // ==========================================================
+    // ✅ SEND MAIL TO ALL STUDENTS
+    async function sendMail() {
+      const subject = document.getElementById("mailSubject").value.trim();
+      const message = document.getElementById("mailBody").value.trim();
+      const kt = document.getElementById("scoreType").value;
+      const testEmail = document.getElementById("testEmail").value.trim();
+
+      if (!subject || !message || !kt) {
+        return alert("Please fill Subject, Message, and Score Type.");
+      }
+
+      try {
+        const res = await fetch(`${BASE_URL}/api/send-mails`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ subject, message, kt, testEmail }),
+        });
+
+        const data = await res.json();
+        alert(data.message || data.error);
+      } catch (err) {
+        alert("Failed to send mail: " + err.message);
       }
     }
 
